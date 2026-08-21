@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automata Simulations</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+            background: #000;
+        }
+
+        /* The simulations sit behind the menu. */
+        #background {
+            position: fixed;
+            inset: -35px;
+            z-index: 0;
+
+            display: flex;
+            width: calc(100vw + 70px);
+            height: calc(100vh + 70px);
+
+            filter: blur(12px);
+            transform: scale(1.03);
+        }
+
+        .automata-half {
+            position: relative;
+            width: 50%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .automata-half canvas {
+            position: absolute;
+            inset: 0;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Darken the background enough to keep the buttons readable. */
+        #backgroundOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            background: rgba(0, 0, 0, 0.3);
+            pointer-events: none;
+        }
+
+        #navigation {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .menu {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .menu h1 {
+            margin: 0 0 20px;
+            color: #fff;
+            font-size: 32px;
+            font-weight: 700;
+            text-shadow: 0 2px 15px rgba(0, 0, 0, 0.8);
+        }
+
+        .menu button {
+            width: 260px;
+            padding: 14px;
+
+            border: 0;
+            border-radius: 6px;
+
+            background: #2f5d8c;
+            color: #fff;
+
+            font-family: Arial, sans-serif;
+            font-size: 16px;
+            cursor: pointer;
+
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.35);
+            transition:
+                background-color 0.2s ease,
+                transform 0.15s ease,
+                box-shadow 0.2s ease;
+        }
+
+        .menu button:hover {
+            background: #244a70;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        .menu button:active {
+            transform: translateY(0);
+        }
+
+        @media (max-width: 600px) {
+            .menu h1 {
+                font-size: 26px;
+            }
+
+            .menu button {
+                width: 230px;
+                padding: 13px;
+            }
+
+            #background {
+                filter: blur(9px);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="background">
+        <div class="automata-half">
+            <canvas id="rgbCanvas"></canvas>
+        </div>
+
+        <div class="automata-half">
+            <canvas id="hexCanvas"></canvas>
+        </div>
+    </div>
+
+    <div id="backgroundOverlay"></div>
+
+    <main id="navigation">
+        <div class="menu">
+            <h1>Automata Simulations</h1>
+
+            <button onclick="window.location.href = 'ClockConway.html'">
+                Conway's Clock
+            </button>
+
+            <button onclick="window.location.href = 'Clock3way.html'">
+                Three-Way Clock
+            </button>
+
+            <button onclick="window.location.href = 'SquareAutomataSim.html'">
+                Square Automata Simulation
+            </button>
+
+            <button onclick="window.location.href = 'HexagonalAutomataSim.html'">
+                Hexagonal Automata Simulation
+            </button>
+        </div>
+    </main>
+
+    <script>
+        // --------------------------------------------------
+        // RGB Conway's Game of Life
+        // --------------------------------------------------
+
+        const rgbCanvas = document.getElementById("rgbCanvas");
+        const rgbCtx = rgbCanvas.getContext("2d");
+
+        let rgbWidth = 0;
+        let rgbHeight = 0;
+        let rgbCols = 0;
+        let rgbRows = 0;
+
+        const RGB_CELL_SIZE = 9;
+
+        const rgbWorlds = {
+            red: { current: null, next: null },
+            green: { current: null, next: null },
+            blue: { current: null, next: null }
+        };
+
+        function resizeRGB() {
+            const rect = rgbCanvas.parentElement.getBoundingClientRect();
+
+            rgbWidth = rgbCanvas.width = Math.max(1, Math.floor(rect.width));
+            rgbHeight = rgbCanvas.height = Math.max(1, Math.floor(rect.height));
+
+            rgbCols = Math.ceil(rgbWidth / RGB_CELL_SIZE);
+            rgbRows = Math.ceil(rgbHeight / RGB_CELL_SIZE);
+
+            const size = rgbCols * rgbRows;
+
+            for (const world of Object.values(rgbWorlds)) {
+                world.current = new Uint8Array(size);
+                world.next = new Uint8Array(size);
+            }
+
+            randomizeRGB();
+        }
+
+        function randomizeGrid(grid, density) {
+            for (let i = 0; i < grid.length; i++) {
+                grid[i] = Math.random() < density ? 1 : 0;
+            }
+        }
+
+        function randomizeRGB() {
+            randomizeGrid(rgbWorlds.red.current, 0.23);
+            randomizeGrid(rgbWorlds.green.current, 0.21);
+            randomizeGrid(rgbWorlds.blue.current, 0.19);
+        }
+
+        function rgbGet(grid, x, y) {
+            x = (x + rgbCols) % rgbCols;
+            y = (y + rgbRows) % rgbRows;
+
+            return grid[y * rgbCols + x];
+        }
+
+        function evolveRGB(world) {
+            const current = world.current;
+            const next = world.next;
+
+            for (let y = 0; y < rgbRows; y++) {
+                for (let x = 0; x < rgbCols; x++) {
+                    let neighbors = 0;
+
+                    for (let dy = -1; dy <= 1; dy++) {
+                        for (let dx = -1; dx <= 1; dx++) {
+                            if (dx === 0 && dy === 0) continue;
+
+                            neighbors += rgbGet(
+                                current,
+                                x + dx,
+                                y + dy
+                            );
+                        }
+                    }
+
+                    const index = y * rgbCols + x;
+
+                    if (current[index]) {
+                        next[index] =
+                            neighbors === 2 || neighbors === 3 ? 1 : 0;
+                    } else {
+                        next[index] = neighbors === 3 ? 1 : 0;
+                    }
+                }
+            }
+
+            world.current = next;
+            world.next = current;
+        }
+
+        function updateRGB() {
+            evolveRGB(rgbWorlds.red);
+            evolveRGB(rgbWorlds.green);
+            evolveRGB(rgbWorlds.blue);
+        }
+
+        function drawRGB() {
+            rgbCtx.fillStyle = "#000";
+            rgbCtx.fillRect(0, 0, rgbWidth, rgbHeight);
+
+            const red = rgbWorlds.red.current;
+            const green = rgbWorlds.green.current;
+            const blue = rgbWorlds.blue.current;
+
+            for (let y = 0; y < rgbRows; y++) {
+                for (let x = 0; x < rgbCols; x++) {
+                    const index = y * rgbCols + x;
+                    const px = x * RGB_CELL_SIZE;
+                    const py = y * RGB_CELL_SIZE;
+
+                    if (red[index]) {
+                        rgbCtx.fillStyle = "rgba(255, 0, 0, .9)";
+                        rgbCtx.fillRect(
+                            px - 1,
+                            py,
+                            RGB_CELL_SIZE + 2,
+                            RGB_CELL_SIZE + 2
+                        );
+                    }
+
+                    if (green[index]) {
+                        rgbCtx.fillStyle = "rgba(0, 255, 0, .9)";
+                        rgbCtx.fillRect(
+                            px,
+                            py,
+                            RGB_CELL_SIZE + 2,
+                            RGB_CELL_SIZE + 2
+                        );
+                    }
+
+                    if (blue[index]) {
+                        rgbCtx.fillStyle = "rgba(0, 0, 255, .9)";
+                        rgbCtx.fillRect(
+                            px + 1,
+                            py,
+                            RGB_CELL_SIZE + 2,
+                            RGB_CELL_SIZE + 2
+                        );
+                    }
+                }
+            }
+        }
+
+        // --------------------------------------------------
+        // Hexagonal cellular automaton: B34/S234
+        // --------------------------------------------------
+
+        const hexCanvas = document.getElementById("hexCanvas");
+        const hexCtx = hexCanvas.getContext("2d");
+
+        let hexWidth = 0;
+        let hexHeight = 0;
+        let hexCols = 0;
+        let hexRows = 0;
+
+        const HEX_SIZE = 10;
+
+        let hexGrid = [];
+        let hexNext = [];
+
+        function resizeHex() {
+            const rect = hexCanvas.parentElement.getBoundingClientRect();
+
+            hexWidth = hexCanvas.width = Math.max(1, Math.floor(rect.width));
+            hexHeight = hexCanvas.height = Math.max(1, Math.floor(rect.height));
+
+            const columnWidth = Math.sqrt(3) * HEX_SIZE;
+            const rowHeight = HEX_SIZE * 1.5;
+
+            hexCols = Math.ceil(hexWidth / columnWidth) + 1;
+            hexRows = Math.ceil(hexHeight / rowHeight) + 1;
+
+            hexGrid = [];
+            hexNext = [];
+
+            for (let y = 0; y < hexRows; y++) {
+                hexGrid[y] = [];
+                hexNext[y] = [];
+
+                for (let x = 0; x < hexCols; x++) {
+                    hexGrid[y][x] = Math.random() < 0.28 ? 1 : 0;
+                    hexNext[y][x] = 0;
+                }
+            }
+        }
+
+        function hexCenter(x, y) {
+            const columnWidth = Math.sqrt(3) * HEX_SIZE;
+
+            return {
+                x: HEX_SIZE + x * columnWidth +
+                    (y % 2) * columnWidth / 2,
+                y: HEX_SIZE + y * HEX_SIZE * 1.5
+            };
+        }
+
+        function makeHexPath(cx, cy) {
+            const path = new Path2D();
+
+            for (let i = 0; i < 6; i++) {
+                const angle = -Math.PI / 2 + i * Math.PI / 3;
+
+                const x = cx + Math.cos(angle) * (HEX_SIZE - 0.5);
+                const y = cy + Math.sin(angle) * (HEX_SIZE - 0.5);
+
+                if (i === 0) {
+                    path.moveTo(x, y);
+                } else {
+                    path.lineTo(x, y);
+                }
+            }
+
+            path.closePath();
+            return path;
+        }
+
+        function hexNeighbors(x, y) {
+            if (y % 2 === 0) {
+                return [
+                    [-1, -1],
+                    [0, -1],
+                    [-1, 0],
+                    [1, 0],
+                    [-1, 1],
+                    [0, 1]
+                ];
+            }
+
+            return [
+                [0, -1],
+                [1, -1],
+                [-1, 0],
+                [1, 0],
+                [0, 1],
+                [1, 1]
+            ];
+        }
+
+        function hexAlive(x, y) {
+            x = (x + hexCols) % hexCols;
+            y = (y + hexRows) % hexRows;
+
+            return hexGrid[y][x];
+        }
+
+        function evolveHex() {
+            for (let y = 0; y < hexRows; y++) {
+                for (let x = 0; x < hexCols; x++) {
+                    let neighbors = 0;
+
+                    for (const [dx, dy] of hexNeighbors(x, y)) {
+                        neighbors += hexAlive(x + dx, y + dy);
+                    }
+
+                    if (hexGrid[y][x]) {
+                        // Survival: 2, 3 or 4 neighbors.
+                        hexNext[y][x] =
+                            neighbors === 2 ||
+                            neighbors === 3 ||
+                            neighbors === 4
+                                ? 1
+                                : 0;
+                    } else {
+                        // Birth: exactly 3 or 4 neighbors.
+                        hexNext[y][x] =
+                            neighbors === 3 || neighbors === 4 ? 1 : 0;
+                    }
+                }
+            }
+
+            [hexGrid, hexNext] = [hexNext, hexGrid];
+        }
+
+        function drawHex() {
+            hexCtx.fillStyle = "#030805";
+            hexCtx.fillRect(0, 0, hexWidth, hexHeight);
+
+            // Draw the faint hexagonal grid.
+            hexCtx.strokeStyle = "rgba(99, 230, 138, .08)";
+            hexCtx.lineWidth = 1;
+
+            for (let y = 0; y < hexRows; y++) {
+                for (let x = 0; x < hexCols; x++) {
+                    const center = hexCenter(x, y);
+                    const path = makeHexPath(center.x, center.y);
+
+                    hexCtx.stroke(path);
+                }
+            }
+
+            // Draw living cells.
+            hexCtx.fillStyle = "#63e68a";
+
+            for (let y = 0; y < hexRows; y++) {
+                for (let x = 0; x < hexCols; x++) {
+                    if (!hexGrid[y][x]) continue;
+
+                    const center = hexCenter(x, y);
+                    const path = makeHexPath(center.x, center.y);
+
+                    hexCtx.fill(path);
+                }
+            }
+        }
+
+        // --------------------------------------------------
+        // Animation
+        // --------------------------------------------------
+
+        let lastUpdate = 0;
+        const updateInterval = 1000 / 12;
+
+        function animate(timestamp) {
+            if (timestamp - lastUpdate >= updateInterval) {
+                updateRGB();
+                evolveHex();
+                lastUpdate = timestamp;
+            }
+
+            drawRGB();
+            drawHex();
+
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener("resize", () => {
+            resizeRGB();
+            resizeHex();
+        });
+
+        resizeRGB();
+        resizeHex();
+
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
