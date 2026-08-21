@@ -1,0 +1,2687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Hexagonal Cellular Automata Simulator</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    --bg: #0b0f14;
+    --panel: #121821;
+    --panel-light: #18212c;
+    --border: #293443;
+    --text: #e7edf5;
+    --muted: #8e9aaa;
+    --green: #63e68a;
+    --green-dark: #1f9d50;
+    --red: #ff6b6b;
+    --blue: #6ea8fe;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 24px;
+    background:
+        radial-gradient(circle at top, #151d28 0%, #0b0f14 45%);
+    color: var(--text);
+    font-family:
+        Inter,
+        ui-sans-serif,
+        system-ui,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+}
+
+.app {
+    max-width: 1450px;
+    margin: auto;
+}
+
+header {
+    margin-bottom: 20px;
+}
+
+header h1 {
+    margin: 0 0 5px;
+    font-size: 26px;
+    letter-spacing: -0.5px;
+}
+
+header p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+/* CONTROLS */
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    padding: 14px;
+    margin-bottom: 18px;
+    background: rgba(18, 24, 33, .92);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 35px rgba(0,0,0,.18);
+}
+
+.control-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+label {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+input,
+button,
+select {
+    font: inherit;
+}
+
+input[type="number"],
+input[type="text"] {
+    width: 72px;
+    padding: 8px 9px;
+    color: var(--text);
+    background: #0d131b;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    outline: none;
+}
+
+#rule {
+    width: 100px;
+}
+
+input:focus {
+    border-color: var(--blue);
+}
+
+button {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 13px;
+    color: var(--text);
+    background: #18212c;
+    cursor: pointer;
+    transition:
+        background .15s,
+        border-color .15s,
+        transform .1s;
+}
+
+button:hover {
+    background: #202c3a;
+    border-color: #3b4a5d;
+}
+
+button:active {
+    transform: translateY(1px);
+}
+
+button.primary {
+    color: #07120b;
+    background: var(--green);
+    border-color: var(--green);
+    font-weight: 700;
+}
+
+button.primary:hover {
+    background: #79ed9a;
+}
+
+button.danger {
+    color: #ffd5d5;
+}
+
+button.active {
+    color: white;
+    background: #315f43;
+    border-color: var(--green-dark);
+}
+
+.separator {
+    width: 1px;
+    height: 28px;
+    background: var(--border);
+    margin: 0 3px;
+}
+
+/* DRAWING TOOLBAR */
+
+.drawing-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 13px;
+    margin-bottom: 18px;
+    background: #10161f;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.toolbar-title {
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    margin-right: 4px;
+}
+
+.tool-button {
+    min-width: 76px;
+}
+
+.brush-size {
+    display: flex;
+    gap: 5px;
+}
+
+.brush-size button {
+    min-width: 35px;
+    padding: 7px 9px;
+}
+
+.brush-size button.active {
+    background: var(--green);
+    color: #07120b;
+    border-color: var(--green);
+}
+
+.hint {
+    margin-left: auto;
+    color: #697688;
+    font-size: 12px;
+}
+
+/* MAIN */
+
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 450px;
+    gap: 20px;
+    align-items: start;
+}
+
+.canvas-frame,
+.panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 35px rgba(0,0,0,.15);
+}
+
+.canvas-frame {
+    padding: 10px;
+    overflow: auto;
+    max-height: 75vh;
+}
+
+#canvas {
+    display: block;
+    cursor: crosshair;
+    touch-action: none;
+    background: #080c11;
+    border-radius: 6px;
+}
+
+.side {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.panel {
+    padding: 15px;
+}
+
+.panel h3 {
+    margin: 0 0 13px;
+    font-size: 15px;
+}
+
+#graph {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #080c11;
+    border-radius: 7px;
+}
+
+/* STATS */
+
+.stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    padding: 12px 14px;
+    margin-top: 18px;
+    color: var(--muted);
+    background: #10161f;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-size: 13px;
+}
+
+.stat strong {
+    color: var(--text);
+    margin-left: 4px;
+}
+
+#cycleStatus {
+    color: var(--green);
+}
+
+/* RULESET */
+
+.ruleset-row {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    padding: 8px 5px;
+    border-bottom: 1px solid rgba(255,255,255,.05);
+    font-size: 13px;
+}
+
+.ruleset-row:last-child {
+    border-bottom: none;
+}
+
+.ruleset-row strong {
+    color: var(--muted);
+}
+
+.ruleset-value {
+    color: var(--green);
+}
+
+/* HELP */
+
+.rule-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.rules-help {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    border: 1px solid #526174;
+    border-radius: 50%;
+    color: #aeb9c8;
+    background: #18212c;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: help;
+}
+
+.rules-help::after {
+    content:
+        "Hexagonal rules use B/S notation with six neighbors instead of eight. B specifies neighbor counts that create a cell; S specifies counts that allow an existing cell to survive. Example: B3/S23.";
+
+    position: absolute;
+    z-index: 20;
+    left: 50%;
+    bottom: calc(100% + 10px);
+    width: 270px;
+    padding: 11px 12px;
+    color: #dfe7f1;
+    background: #151d27;
+    border: 1px solid #344154;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.5;
+    text-align: left;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .35);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate(-50%, 5px);
+    transition:
+        opacity .15s ease,
+        transform .15s ease,
+        visibility .15s ease;
+}
+
+.rules-help:hover::after,
+.rules-help:focus::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+}
+
+/* SPEED */
+
+.speed-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+input[type="range"] {
+    width: 110px;
+    accent-color: var(--green);
+}
+
+#speedValue {
+    min-width: 34px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* MOBILE */
+
+@media (max-width: 1000px) {
+    body {
+        padding: 14px;
+    }
+
+    .workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .side {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .hint {
+        display: none;
+    }
+}
+
+@media (max-width: 650px) {
+    .side {
+        grid-template-columns: 1fr;
+    }
+
+    .separator {
+        display: none;
+    }
+
+    .controls {
+        align-items: stretch;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<header>
+    <h1>Hexagonal Cellular Automata Simulator</h1>
+    <p>Draw on a six-neighbor hexagonal grid and watch your cellular automaton evolve.</p>
+</header>
+
+<div class="controls">
+
+    <div class="control-group">
+        <label for="width">Width</label>
+        <input id="width" type="number" value="80" min="5" max="400">
+    </div>
+
+    <div class="control-group">
+        <label for="height">Height</label>
+        <input id="height" type="number" value="60" min="5" max="400">
+    </div>
+
+    <div class="control-group">
+        <label for="cellSize">Hex Size</label>
+        <input id="cellSize" type="number" value="10" min="3" max="40">
+    </div>
+
+    <div class="control-group">
+        <span class="rule-label">
+            <label for="rule">Rules</label>
+
+            <span
+                class="rules-help"
+                aria-label="Ruleset help"
+                tabindex="0"
+            >?</span>
+        </span>
+
+        <input
+            id="rule"
+            type="text"
+            value="B34/S234"
+            spellcheck="false"
+            aria-label="Hexagonal cellular automata ruleset"
+        >
+    </div>
+
+    <button id="resize">Resize</button>
+
+    <div class="separator"></div>
+
+    <button id="random">Random</button>
+    <button id="clear" class="danger">Clear</button>
+    <button id="undo">Undo</button>
+
+    <div class="separator"></div>
+
+    <button id="step">Step</button>
+    <button id="play" class="primary">Play</button>
+
+    <div class="speed-control">
+        <label for="speed">Speed</label>
+
+        <input
+            id="speed"
+            type="range"
+            min="1"
+            max="60"
+            value="10"
+        >
+
+        <span id="speedValue">10/s</span>
+    </div>
+
+</div>
+
+<div class="drawing-toolbar">
+
+    <span class="toolbar-title">Draw</span>
+
+    <button
+        class="tool-button active"
+        data-tool="pencil"
+        id="pencilTool"
+    >
+        ✏ Pencil
+    </button>
+
+    <button
+        class="tool-button"
+        data-tool="eraser"
+        id="eraserTool"
+    >
+        ◇ Eraser
+    </button>
+
+    <button
+        class="tool-button"
+        data-tool="fill"
+        id="fillTool"
+    >
+        ▧ Fill
+    </button>
+
+    <div class="separator"></div>
+
+    <span class="toolbar-title">Brush</span>
+
+    <div class="brush-size">
+        <button data-size="1" class="active">1</button>
+        <button data-size="2">2</button>
+        <button data-size="3">3</button>
+        <button data-size="5">5</button>
+    </div>
+
+    <span class="hint">
+        Drag to draw • Right-click to erase • Shift for straight lines
+    </span>
+
+</div>
+
+<div class="workspace">
+
+    <div class="canvas-frame">
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <div class="side">
+
+        <div class="panel">
+            <canvas
+                id="graph"
+                width="450"
+                height="300"
+            ></canvas>
+        </div>
+
+        <div class="panel">
+
+            <h3>AvCycle by Rules</h3>
+
+            <div id="rulesetList">
+                No cycles recorded
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<div class="stats">
+
+    <div class="stat">
+        Generation:
+        <strong id="generation">0</strong>
+    </div>
+
+    <div class="stat">
+        Living Cells:
+        <strong id="aliveCount">0</strong>
+    </div>
+
+    <div class="stat">
+        Cycle:
+        <strong id="cycleStatus">Searching...</strong>
+    </div>
+
+</div>
+
+</div>
+
+<script>
+
+/* =========================================================
+   ELEMENTS
+========================================================= */
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const graph = document.getElementById("graph");
+const graphCtx = graph.getContext("2d");
+
+const generationElement =
+    document.getElementById("generation");
+
+const aliveCount =
+    document.getElementById("aliveCount");
+
+const cycleStatus =
+    document.getElementById("cycleStatus");
+
+const speedInput =
+    document.getElementById("speed");
+
+const speedValue =
+    document.getElementById("speedValue");
+
+const ruleInput =
+    document.getElementById("rule");
+
+
+/* =========================================================
+   STATE
+========================================================= */
+
+let cols = 80;
+let rows = 60;
+
+/*
+   Hex radius.
+
+   A pointy-top hexagon has:
+       width  = sqrt(3) * radius
+       height = 2 * radius
+*/
+let cellSize = 10;
+
+let grid = [];
+
+let generation = 0;
+
+let born = [3];
+let survive = [2, 3];
+
+let playing = false;
+let timer = null;
+
+let hoverX = -1;
+let hoverY = -1;
+
+let isDrawing = false;
+
+let currentTool = "pencil";
+let brushSize = 1;
+
+let populationHistory = [];
+
+let history = new Map();
+
+let undoStack = [];
+
+let rulesetCycles = {};
+
+let lastDrawX = -1;
+let lastDrawY = -1;
+
+
+/* =========================================================
+   HEX GEOMETRY
+========================================================= */
+
+const SQRT3 = Math.sqrt(3);
+
+function hexWidth() {
+    return SQRT3 * cellSize;
+}
+
+function hexHeight() {
+    return 2 * cellSize;
+}
+
+function rowSpacing() {
+    return cellSize * 1.5;
+}
+
+
+/*
+   Odd rows are shifted right by half
+   the width of a hexagon.
+*/
+function hexCenter(x, y) {
+
+    return {
+        x:
+            cellSize +
+            x * hexWidth() +
+            (y % 2) * hexWidth() / 2,
+
+        y:
+            cellSize +
+            y * rowSpacing()
+    };
+}
+
+
+function resizeCanvas() {
+
+    canvas.width =
+        Math.ceil(
+            hexWidth() * cols +
+            hexWidth() / 2 +
+            cellSize * 2
+        );
+
+    canvas.height =
+        Math.ceil(
+            cellSize * 2 +
+            Math.max(0, rows - 1) *
+            rowSpacing()
+        );
+
+    draw();
+}
+
+
+/* =========================================================
+   HEX PATH
+========================================================= */
+
+function hexPath(cx, cy, radius = cellSize) {
+
+    const path = new Path2D();
+
+    for (let i = 0; i < 6; i++) {
+
+        /*
+           -90 degrees makes the hex point upward.
+        */
+
+        const angle =
+            -Math.PI / 2 +
+            i * Math.PI / 3;
+
+        const x =
+            cx +
+            Math.cos(angle) * radius;
+
+        const y =
+            cy +
+            Math.sin(angle) * radius;
+
+        if (i === 0) {
+            path.moveTo(x, y);
+        } else {
+            path.lineTo(x, y);
+        }
+    }
+
+    path.closePath();
+
+    return path;
+}
+
+
+/* =========================================================
+   RULES
+========================================================= */
+
+function parseRule(str) {
+
+    str = str
+        .toUpperCase()
+        .replace(/\s/g, "");
+
+    const b = str.match(/B:?([0-6]+)/);
+    const s = str.match(/S:?([0-6]+)/);
+
+    born = b
+        ? [...new Set(
+            b[1]
+                .split("")
+                .map(Number)
+                .filter(n => n <= 6)
+        )]
+        : [3];
+
+    survive = s
+        ? [...new Set(
+            s[1]
+                .split("")
+                .map(Number)
+                .filter(n => n <= 6)
+        )]
+        : [2, 3];
+}
+
+
+/* =========================================================
+   GRID
+========================================================= */
+
+function makeGrid() {
+
+    grid = [];
+
+    for (let y = 0; y < rows; y++) {
+
+        const row = [];
+
+        for (let x = 0; x < cols; x++) {
+            row.push(0);
+        }
+
+        grid.push(row);
+    }
+
+    generation = 0;
+
+    populationHistory = [];
+
+    history.clear();
+
+    undoStack = [];
+
+    history.set(
+        gridHash(),
+        generation
+    );
+
+    resizeCanvas();
+
+    updateStats();
+
+    drawGraph();
+}
+
+
+/* =========================================================
+   STATS
+========================================================= */
+
+function countAlive() {
+
+    let total = 0;
+
+    for (let y = 0; y < rows; y++) {
+
+        for (let x = 0; x < cols; x++) {
+
+            total += grid[y][x];
+        }
+    }
+
+    return total;
+}
+
+
+function updateStats() {
+
+    generationElement.textContent =
+        generation;
+
+    aliveCount.textContent =
+        countAlive();
+}
+
+
+/* =========================================================
+   HISTORY / UNDO
+========================================================= */
+
+function saveUndo() {
+
+    undoStack.push(
+        grid.map(row => [...row])
+    );
+
+    if (undoStack.length > 30) {
+        undoStack.shift();
+    }
+}
+
+
+function undo() {
+
+    if (!undoStack.length) {
+        return;
+    }
+
+    pauseSimulation();
+
+    grid = undoStack.pop();
+
+    history.clear();
+
+    generation = 0;
+
+    populationHistory = [];
+
+    history.set(
+        gridHash(),
+        generation
+    );
+
+    cycleStatus.textContent =
+        "Searching...";
+
+    updateStats();
+
+    draw();
+    drawGraph();
+}
+
+
+/* =========================================================
+   CYCLE DETECTION
+========================================================= */
+
+function gridHash() {
+
+    let hash = "";
+
+    for (let y = 0; y < rows; y++) {
+        hash += grid[y].join("");
+    }
+
+    return hash;
+}
+
+
+function checkCycle() {
+
+    const hash = gridHash();
+
+    if (history.has(hash)) {
+
+        const previousGeneration =
+            history.get(hash);
+
+        const cycleLength =
+            generation - previousGeneration;
+
+        cycleStatus.textContent =
+            `Found (${cycleLength} period)`;
+
+        const ruleName =
+            ruleInput.value
+                .toUpperCase()
+                .replace(/\s/g, "");
+
+        if (!rulesetCycles[ruleName]) {
+
+            rulesetCycles[ruleName] = {
+                totalCycleLength: 0,
+                cycleCount: 0,
+                firstCycleGeneration:
+                    generation
+            };
+        }
+
+        rulesetCycles[ruleName]
+            .totalCycleLength += cycleLength;
+
+        rulesetCycles[ruleName]
+            .cycleCount++;
+
+        updateRulesetPanel();
+
+        return true;
+    }
+
+    history.set(
+        hash,
+        generation
+    );
+
+    cycleStatus.textContent =
+        "Searching...";
+
+    return false;
+}
+
+
+/* =========================================================
+   RULESET PANEL
+========================================================= */
+
+function updateRulesetPanel() {
+
+    const list =
+        document.getElementById(
+            "rulesetList"
+        );
+
+    const keys =
+        Object.keys(rulesetCycles);
+
+    if (!keys.length) {
+
+        list.innerHTML =
+            "No cycles recorded";
+
+        return;
+    }
+
+    list.innerHTML = `
+        <div class="ruleset-row">
+            <strong>Ruleset</strong>
+            <strong>To Cycle</strong>
+            <strong>Cycle Length</strong>
+        </div>
+    `;
+
+    keys.forEach(rule => {
+
+        const data =
+            rulesetCycles[rule];
+
+        const average =
+            data.totalCycleLength /
+            data.cycleCount;
+
+        const row =
+            document.createElement("div");
+
+        row.className =
+            "ruleset-row";
+
+        row.innerHTML = `
+            <span>${rule}</span>
+            <span>${data.firstCycleGeneration}</span>
+            <span class="ruleset-value">
+                ${average.toFixed(2)}
+            </span>
+        `;
+
+        list.appendChild(row);
+    });
+}
+
+
+/* =========================================================
+   DRAW
+========================================================= */
+
+function draw() {
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    ctx.fillStyle =
+        "#080c11";
+
+    ctx.fillRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+
+    /*
+       Hexagonal grid
+    */
+
+    ctx.strokeStyle =
+        "rgba(255,255,255,.055)";
+
+    ctx.lineWidth = 1;
+
+    for (let y = 0; y < rows; y++) {
+
+        for (let x = 0; x < cols; x++) {
+
+            const center =
+                hexCenter(x, y);
+
+            const path =
+                hexPath(
+                    center.x,
+                    center.y,
+                    cellSize - .5
+                );
+
+            ctx.stroke(path);
+        }
+    }
+
+
+    /*
+       Living cells
+    */
+
+    for (let y = 0; y < rows; y++) {
+
+        for (let x = 0; x < cols; x++) {
+
+            if (!grid[y][x]) {
+                continue;
+            }
+
+            const center =
+                hexCenter(x, y);
+
+            const path =
+                hexPath(
+                    center.x,
+                    center.y,
+                    cellSize - 1
+                );
+
+            ctx.fillStyle =
+                "#63e68a";
+
+            ctx.fill(path);
+        }
+    }
+
+
+    /*
+       Brush preview
+    */
+
+    if (
+        hoverX >= 0 &&
+        hoverY >= 0
+    ) {
+
+        drawBrushPreview();
+    }
+}
+
+
+/* =========================================================
+   BRUSH PREVIEW
+========================================================= */
+
+function drawBrushPreview() {
+
+    const radius =
+        Math.floor(brushSize / 2);
+
+    for (
+        let dy = -radius;
+        dy <= radius;
+        dy++
+    ) {
+
+        for (
+            let dx = -radius;
+            dx <= radius;
+            dx++
+        ) {
+
+            const x =
+                hoverX + dx;
+
+            const y =
+                hoverY + dy;
+
+            if (
+                x < 0 ||
+                x >= cols ||
+                y < 0 ||
+                y >= rows
+            ) {
+                continue;
+            }
+
+            const center =
+                hexCenter(x, y);
+
+            const path =
+                hexPath(
+                    center.x,
+                    center.y,
+                    cellSize - 1
+                );
+
+            ctx.fillStyle =
+                currentTool === "eraser"
+                    ? "rgba(255,100,100,.18)"
+                    : "rgba(99,230,138,.18)";
+
+            ctx.fill(path);
+        }
+    }
+
+
+    const center =
+        hexCenter(
+            hoverX,
+            hoverY
+        );
+
+    const path =
+        hexPath(
+            center.x,
+            center.y,
+            cellSize - 1
+        );
+
+    ctx.strokeStyle =
+        currentTool === "eraser"
+            ? "#ff7777"
+            : "#ffffff";
+
+    ctx.lineWidth = 2;
+
+    ctx.stroke(path);
+}
+
+
+/* =========================================================
+   MOUSE -> HEX CELL
+========================================================= */
+
+function getCellFromEvent(e) {
+
+    const rect =
+        canvas.getBoundingClientRect();
+
+    const scaleX =
+        canvas.width / rect.width;
+
+    const scaleY =
+        canvas.height / rect.height;
+
+    const px =
+        (e.clientX - rect.left) *
+        scaleX;
+
+    const py =
+        (e.clientY - rect.top) *
+        scaleY;
+
+
+    /*
+       First get the approximate row.
+    */
+
+    let approximateRow =
+        Math.round(
+            (py - cellSize) /
+            rowSpacing()
+        );
+
+    approximateRow =
+        Math.max(
+            0,
+            Math.min(
+                rows - 1,
+                approximateRow
+            )
+        );
+
+
+    /*
+       Find the closest hex center.
+       Checking neighboring rows makes the
+       conversion reliable near boundaries.
+    */
+
+    let bestX = 0;
+    let bestY = approximateRow;
+    let bestDistance = Infinity;
+
+    for (
+        let y =
+            Math.max(
+                0,
+                approximateRow - 1
+            );
+
+        y <=
+            Math.min(
+                rows - 1,
+                approximateRow + 1
+            );
+
+        y++
+    ) {
+
+        const offset =
+            (y % 2) *
+            hexWidth() / 2;
+
+        const approximateX =
+            Math.round(
+                (px -
+                    cellSize -
+                    offset) /
+                hexWidth()
+            );
+
+        for (
+            let x =
+                Math.max(
+                    0,
+                    approximateX - 1
+                );
+
+            x <=
+                Math.min(
+                    cols - 1,
+                    approximateX + 1
+                );
+
+            x++
+        ) {
+
+            const center =
+                hexCenter(x, y);
+
+            const dx =
+                px - center.x;
+
+            const dy =
+                py - center.y;
+
+            const distance =
+                dx * dx +
+                dy * dy;
+
+            if (distance < bestDistance) {
+
+                bestDistance = distance;
+
+                bestX = x;
+                bestY = y;
+            }
+        }
+    }
+
+    return {
+        x: bestX,
+        y: bestY
+    };
+}
+
+
+/* =========================================================
+   PAINT
+========================================================= */
+
+function paintAt(
+    x,
+    y,
+    tool = currentTool
+) {
+
+    const radius =
+        Math.floor(brushSize / 2);
+
+    let changed = false;
+
+    for (
+        let dy = -radius;
+        dy <= radius;
+        dy++
+    ) {
+
+        for (
+            let dx = -radius;
+            dx <= radius;
+            dx++
+        ) {
+
+            /*
+               Hex-style circular brush.
+            */
+
+            if (
+                brushSize > 1 &&
+                Math.sqrt(
+                    dx * dx +
+                    dy * dy
+                ) >
+                radius + .35
+            ) {
+                continue;
+            }
+
+            const xx =
+                x + dx;
+
+            const yy =
+                y + dy;
+
+            if (
+                xx < 0 ||
+                xx >= cols ||
+                yy < 0 ||
+                yy >= rows
+            ) {
+                continue;
+            }
+
+            const newValue =
+                tool === "eraser"
+                    ? 0
+                    : 1;
+
+            if (
+                grid[yy][xx] !==
+                newValue
+            ) {
+
+                grid[yy][xx] =
+                    newValue;
+
+                changed = true;
+            }
+        }
+    }
+
+    return changed;
+}
+
+
+/* =========================================================
+   LINE DRAWING
+========================================================= */
+
+function drawLine(
+    x1,
+    y1,
+    x2,
+    y2
+) {
+
+    /*
+       Use interpolation in screen space,
+       then convert each point back to the
+       nearest hex.
+
+       This makes Shift-drawing look natural
+       across staggered rows.
+    */
+
+    const a =
+        hexCenter(x1, y1);
+
+    const b =
+        hexCenter(x2, y2);
+
+    const distance =
+        Math.hypot(
+            b.x - a.x,
+            b.y - a.y
+        );
+
+    const steps =
+        Math.max(
+            1,
+            Math.ceil(
+                distance /
+                (cellSize * .45)
+            )
+        );
+
+    for (
+        let i = 0;
+        i <= steps;
+        i++
+    ) {
+
+        const t =
+            i / steps;
+
+        const px =
+            a.x +
+            (b.x - a.x) * t;
+
+        const py =
+            a.y +
+            (b.y - a.y) * t;
+
+        const cell =
+            nearestHex(
+                px,
+                py
+            );
+
+        paintAt(
+            cell.x,
+            cell.y
+        );
+    }
+}
+
+
+function nearestHex(px, py) {
+
+    let best = {
+        x: 0,
+        y: 0
+    };
+
+    let bestDistance =
+        Infinity;
+
+    const approximateRow =
+        Math.round(
+            (py - cellSize) /
+            rowSpacing()
+        );
+
+    for (
+        let y =
+            Math.max(
+                0,
+                approximateRow - 2
+            );
+
+        y <=
+            Math.min(
+                rows - 1,
+                approximateRow + 2
+            );
+
+        y++
+    ) {
+
+        const approximateX =
+            Math.round(
+                (
+                    px -
+                    cellSize -
+                    (y % 2) *
+                    hexWidth() / 2
+                ) /
+                hexWidth()
+            );
+
+        for (
+            let x =
+                Math.max(
+                    0,
+                    approximateX - 2
+                );
+
+            x <=
+                Math.min(
+                    cols - 1,
+                    approximateX + 2
+                );
+
+            x++
+        ) {
+
+            const center =
+                hexCenter(x, y);
+
+            const distance =
+                Math.hypot(
+                    px - center.x,
+                    py - center.y
+                );
+
+            if (
+                distance <
+                bestDistance
+            ) {
+
+                bestDistance =
+                    distance;
+
+                best = {
+                    x,
+                    y
+                };
+            }
+        }
+    }
+
+    return best;
+}
+
+
+/* =========================================================
+   FLOOD FILL
+========================================================= */
+
+function floodFill(
+    startX,
+    startY
+) {
+
+    const target =
+        grid[startY][startX];
+
+    const replacement =
+        target ? 0 : 1;
+
+    if (
+        target ===
+        replacement
+    ) {
+        return;
+    }
+
+    const queue = [
+        [startX, startY]
+    ];
+
+    const visited =
+        new Set();
+
+
+    while (queue.length) {
+
+        const [x, y] =
+            queue.pop();
+
+        const key =
+            `${x},${y}`;
+
+        if (
+            visited.has(key)
+        ) {
+            continue;
+        }
+
+        visited.add(key);
+
+        if (
+            x < 0 ||
+            x >= cols ||
+            y < 0 ||
+            y >= rows
+        ) {
+            continue;
+        }
+
+        if (
+            grid[y][x] !==
+            target
+        ) {
+            continue;
+        }
+
+        grid[y][x] =
+            replacement;
+
+
+        /*
+           Six hex neighbors.
+        */
+
+        const neighbors =
+            getNeighborCoordinates(
+                x,
+                y
+            );
+
+        for (
+            const [nx, ny]
+            of neighbors
+        ) {
+
+            queue.push([
+                nx,
+                ny
+            ]);
+        }
+    }
+}
+
+
+/* =========================================================
+   HEX NEIGHBORS
+========================================================= */
+
+/*
+   Odd-row horizontal layout.
+
+   Even row:
+
+       (-1,-1) (0,-1)
+       (-1, 0)       (1, 0)
+       (-1, 1) (0, 1)
+
+   Odd row:
+
+       (0,-1) (1,-1)
+       (-1,0)  (1,0)
+       (0,1)  (1,1)
+*/
+
+function getNeighborCoordinates(
+    x,
+    y
+) {
+
+    const evenRow = [
+        [-1, -1],
+        [ 0, -1],
+        [-1,  0],
+        [ 1,  0],
+        [-1,  1],
+        [ 0,  1]
+    ];
+
+    const oddRow = [
+        [ 0, -1],
+        [ 1, -1],
+        [-1,  0],
+        [ 1,  0],
+        [ 0,  1],
+        [ 1,  1]
+    ];
+
+    const offsets =
+        y % 2 === 0
+            ? evenRow
+            : oddRow;
+
+    return offsets.map(
+        ([dx, dy]) => [
+            x + dx,
+            y + dy
+        ]
+    );
+}
+
+
+function neighbors(x, y) {
+
+    let n = 0;
+
+    const positions =
+        getNeighborCoordinates(
+            x,
+            y
+        );
+
+    for (
+        const [xx, yy]
+        of positions
+    ) {
+
+        /*
+           Toroidal wrapping.
+        */
+
+        const wrappedX =
+            (xx + cols) % cols;
+
+        const wrappedY =
+            (yy + rows) % rows;
+
+        n +=
+            grid[wrappedY][wrappedX];
+    }
+
+    return n;
+}
+
+
+/* =========================================================
+   POINTER DRAWING
+========================================================= */
+
+canvas.addEventListener(
+    "pointermove",
+    e => {
+
+        const { x, y } =
+            getCellFromEvent(e);
+
+        hoverX = x;
+        hoverY = y;
+
+        if (isDrawing) {
+
+            if (
+                e.shiftKey &&
+                lastDrawX >= 0
+            ) {
+
+                drawLine(
+                    lastDrawX,
+                    lastDrawY,
+                    x,
+                    y
+                );
+
+            } else {
+
+                paintAt(
+                    x,
+                    y,
+                    e.buttons === 2
+                        ? "eraser"
+                        : currentTool
+                );
+            }
+
+            lastDrawX = x;
+            lastDrawY = y;
+
+            updateStats();
+        }
+
+        draw();
+    }
+);
+
+
+canvas.addEventListener(
+    "pointerdown",
+    e => {
+
+        e.preventDefault();
+
+        const { x, y } =
+            getCellFromEvent(e);
+
+        const tool =
+            e.button === 2
+                ? "eraser"
+                : currentTool;
+
+        pauseSimulation();
+
+        saveUndo();
+
+        isDrawing = true;
+
+        lastDrawX = x;
+        lastDrawY = y;
+
+
+        if (tool === "fill") {
+
+            floodFill(
+                x,
+                y
+            );
+
+            isDrawing = false;
+
+        } else {
+
+            paintAt(
+                x,
+                y,
+                tool
+            );
+        }
+
+        history.clear();
+
+        generation = 0;
+
+        populationHistory = [];
+
+        history.set(
+            gridHash(),
+            generation
+        );
+
+        cycleStatus.textContent =
+            "Searching...";
+
+        updateStats();
+
+        draw();
+        drawGraph();
+    }
+);
+
+
+canvas.addEventListener(
+    "pointerup",
+    () => {
+
+        isDrawing = false;
+
+        lastDrawX = -1;
+        lastDrawY = -1;
+    }
+);
+
+
+canvas.addEventListener(
+    "pointerleave",
+    () => {
+
+        if (!isDrawing) {
+
+            hoverX = -1;
+            hoverY = -1;
+
+            draw();
+        }
+    }
+);
+
+
+canvas.addEventListener(
+    "contextmenu",
+    e => {
+        e.preventDefault();
+    }
+);
+
+
+/* =========================================================
+   SIMULATION
+========================================================= */
+
+function step() {
+
+    const next = [];
+
+    for (
+        let y = 0;
+        y < rows;
+        y++
+    ) {
+
+        next[y] = [];
+
+        for (
+            let x = 0;
+            x < cols;
+            x++
+        ) {
+
+            const alive =
+                grid[y][x];
+
+            const n =
+                neighbors(x, y);
+
+            if (alive) {
+
+                next[y][x] =
+                    survive.includes(n)
+                        ? 1
+                        : 0;
+
+            } else {
+
+                next[y][x] =
+                    born.includes(n)
+                        ? 1
+                        : 0;
+            }
+        }
+    }
+
+    grid = next;
+
+    generation++;
+
+    const alive =
+        countAlive();
+
+    generationElement.textContent =
+        generation;
+
+    aliveCount.textContent =
+        alive;
+
+    populationHistory.push(
+        alive
+    );
+
+    if (
+        populationHistory.length >
+        200
+    ) {
+        populationHistory.shift();
+    }
+
+    drawGraph();
+
+    if (checkCycle()) {
+        pauseSimulation();
+    }
+
+    draw();
+}
+
+
+/* =========================================================
+   PLAY / PAUSE
+========================================================= */
+
+function pauseSimulation() {
+
+    playing = false;
+
+    document
+        .getElementById("play")
+        .textContent = "Play";
+
+    clearInterval(timer);
+}
+
+
+function startSimulation() {
+
+    playing = true;
+
+    document
+        .getElementById("play")
+        .textContent = "Pause";
+
+    clearInterval(timer);
+
+    timer = setInterval(
+        step,
+        1000 /
+        Number(
+            speedInput.value
+        )
+    );
+}
+
+
+/* =========================================================
+   GRAPH
+========================================================= */
+
+function drawGraph() {
+
+    graphCtx.fillStyle =
+        "#080c11";
+
+    graphCtx.fillRect(
+        0,
+        0,
+        graph.width,
+        graph.height
+    );
+
+    graphCtx.strokeStyle =
+        "rgba(255,255,255,.12)";
+
+    graphCtx.lineWidth = 1;
+
+    graphCtx.beginPath();
+
+    graphCtx.moveTo(
+        50,
+        10
+    );
+
+    graphCtx.lineTo(
+        50,
+        260
+    );
+
+    graphCtx.lineTo(
+        400,
+        260
+    );
+
+    graphCtx.stroke();
+
+    if (
+        populationHistory.length <
+        2
+    ) {
+
+        drawGraphLabels(1);
+
+        return;
+    }
+
+    let maxPopulation =
+        Math.max(
+            ...populationHistory
+        );
+
+    if (
+        maxPopulation < 1
+    ) {
+        maxPopulation = 1;
+    }
+
+
+    const steps = 4;
+
+    graphCtx.font =
+        "12px system-ui";
+
+    for (
+        let i = 0;
+        i <= steps;
+        i++
+    ) {
+
+        const value =
+            Math.round(
+                (
+                    maxPopulation /
+                    steps
+                ) * i
+            );
+
+        const y =
+            260 -
+            (
+                i / steps
+            ) * 240;
+
+        graphCtx.strokeStyle =
+            "rgba(255,255,255,.06)";
+
+        graphCtx.beginPath();
+
+        graphCtx.moveTo(
+            50,
+            y
+        );
+
+        graphCtx.lineTo(
+            400,
+            y
+        );
+
+        graphCtx.stroke();
+
+        graphCtx.fillStyle =
+            "#7d8998";
+
+        graphCtx.fillText(
+            value,
+            15,
+            y + 4
+        );
+    }
+
+
+    graphCtx.strokeStyle =
+        "#63e68a";
+
+    graphCtx.lineWidth = 2;
+
+    graphCtx.beginPath();
+
+    populationHistory.forEach(
+        (value, index) => {
+
+            const x =
+                50 +
+                (
+                    index /
+                    (
+                        populationHistory.length -
+                        1
+                    )
+                ) *
+                350;
+
+            const y =
+                260 -
+                (
+                    value /
+                    maxPopulation
+                ) *
+                240;
+
+            if (
+                index === 0
+            ) {
+
+                graphCtx.moveTo(
+                    x,
+                    y
+                );
+
+            } else {
+
+                graphCtx.lineTo(
+                    x,
+                    y
+                );
+            }
+        }
+    );
+
+    graphCtx.stroke();
+
+    drawGraphLabels(
+        maxPopulation
+    );
+}
+
+
+function drawGraphLabels(
+    maxPopulation
+) {
+
+    graphCtx.fillStyle =
+        "#8e9aaa";
+
+    graphCtx.font =
+        "12px system-ui";
+
+    graphCtx.textAlign =
+        "center";
+
+    graphCtx.fillText(
+        "Generation",
+        225,
+        289
+    );
+
+    graphCtx.save();
+
+    graphCtx.translate(
+        435,
+        135
+    );
+
+    graphCtx.rotate(
+        Math.PI / 2
+    );
+
+    graphCtx.fillText(
+        "Living Cells",
+        0,
+        0
+    );
+
+    graphCtx.restore();
+
+    graphCtx.textAlign =
+        "left";
+}
+
+
+/* =========================================================
+   TOOL BUTTONS
+========================================================= */
+
+document
+    .querySelectorAll(
+        "[data-tool]"
+    )
+    .forEach(button => {
+
+        button.addEventListener(
+            "click",
+            () => {
+
+                currentTool =
+                    button.dataset.tool;
+
+                document
+                    .querySelectorAll(
+                        "[data-tool]"
+                    )
+                    .forEach(b =>
+                        b.classList.remove(
+                            "active"
+                        )
+                    );
+
+                button.classList.add(
+                    "active"
+                );
+            }
+        );
+    });
+
+
+/* =========================================================
+   BRUSH SIZE
+========================================================= */
+
+document
+    .querySelectorAll(
+        "[data-size]"
+    )
+    .forEach(button => {
+
+        button.addEventListener(
+            "click",
+            () => {
+
+                brushSize =
+                    Number(
+                        button.dataset.size
+                    );
+
+                document
+                    .querySelectorAll(
+                        "[data-size]"
+                    )
+                    .forEach(b =>
+                        b.classList.remove(
+                            "active"
+                        )
+                    );
+
+                button.classList.add(
+                    "active"
+                );
+            }
+        );
+    });
+
+
+/* =========================================================
+   CLEAR
+========================================================= */
+
+document
+    .getElementById("clear")
+    .addEventListener(
+        "click",
+        () => {
+
+            pauseSimulation();
+
+            saveUndo();
+
+            for (
+                let y = 0;
+                y < rows;
+                y++
+            ) {
+
+                for (
+                    let x = 0;
+                    x < cols;
+                    x++
+                ) {
+
+                    grid[y][x] = 0;
+                }
+            }
+
+            generation = 0;
+
+            populationHistory = [];
+
+            history.clear();
+
+            history.set(
+                gridHash(),
+                generation
+            );
+
+            cycleStatus.textContent =
+                "Searching...";
+
+            updateStats();
+
+            draw();
+            drawGraph();
+        }
+    );
+
+
+/* =========================================================
+   RANDOM
+========================================================= */
+
+document
+    .getElementById("random")
+    .addEventListener(
+        "click",
+        () => {
+
+            pauseSimulation();
+
+            saveUndo();
+
+            for (
+                let y = 0;
+                y < rows;
+                y++
+            ) {
+
+                for (
+                    let x = 0;
+                    x < cols;
+                    x++
+                ) {
+
+                    grid[y][x] =
+                        Math.random() > .7
+                            ? 1
+                            : 0;
+                }
+            }
+
+            generation = 0;
+
+            populationHistory = [];
+
+            history.clear();
+
+            history.set(
+                gridHash(),
+                generation
+            );
+
+            cycleStatus.textContent =
+                "Searching...";
+
+            updateStats();
+
+            draw();
+            drawGraph();
+        }
+    );
+
+
+/* =========================================================
+   UNDO
+========================================================= */
+
+document
+    .getElementById("undo")
+    .addEventListener(
+        "click",
+        undo
+    );
+
+
+/* =========================================================
+   STEP
+========================================================= */
+
+document
+    .getElementById("step")
+    .addEventListener(
+        "click",
+        () => {
+
+            pauseSimulation();
+
+            step();
+        }
+    );
+
+
+/* =========================================================
+   PLAY
+========================================================= */
+
+document
+    .getElementById("play")
+    .addEventListener(
+        "click",
+        () => {
+
+            if (playing) {
+                pauseSimulation();
+            } else {
+                startSimulation();
+            }
+        }
+    );
+
+
+/* =========================================================
+   SPEED
+========================================================= */
+
+speedInput.addEventListener(
+    "input",
+    () => {
+
+        speedValue.textContent =
+            speedInput.value +
+            "/s";
+
+        if (playing) {
+            startSimulation();
+        }
+    }
+);
+
+
+/* =========================================================
+   RESIZE
+========================================================= */
+
+document
+    .getElementById("resize")
+    .addEventListener(
+        "click",
+        () => {
+
+            pauseSimulation();
+
+            cols = Math.max(
+                5,
+                Math.min(
+                    400,
+                    parseInt(
+                        document
+                            .getElementById(
+                                "width"
+                            )
+                            .value
+                    ) || 80
+                )
+            );
+
+            rows = Math.max(
+                5,
+                Math.min(
+                    400,
+                    parseInt(
+                        document
+                            .getElementById(
+                                "height"
+                            )
+                            .value
+                    ) || 60
+                )
+            );
+
+            cellSize = Math.max(
+                3,
+                Math.min(
+                    40,
+                    parseInt(
+                        document
+                            .getElementById(
+                                "cellSize"
+                            )
+                            .value
+                    ) || 10
+                )
+            );
+
+            parseRule(
+                ruleInput.value
+            );
+
+            makeGrid();
+        }
+    );
+
+
+/* =========================================================
+   RULE CHANGE
+========================================================= */
+
+ruleInput.addEventListener(
+    "change",
+    () => {
+
+        parseRule(
+            ruleInput.value
+        );
+
+        history.clear();
+
+        history.set(
+            gridHash(),
+            generation
+        );
+
+        cycleStatus.textContent =
+            "Searching...";
+    }
+);
+
+
+/* =========================================================
+   KEYBOARD SHORTCUTS
+========================================================= */
+
+document.addEventListener(
+    "keydown",
+    e => {
+
+        if (
+            e.target.tagName ===
+            "INPUT"
+        ) {
+            return;
+        }
+
+        if (
+            e.key.toLowerCase() ===
+            "p"
+        ) {
+
+            document
+                .getElementById(
+                    "pencilTool"
+                )
+                .click();
+        }
+
+        if (
+            e.key.toLowerCase() ===
+            "e"
+        ) {
+
+            document
+                .getElementById(
+                    "eraserTool"
+                )
+                .click();
+        }
+
+        if (
+            e.key.toLowerCase() ===
+            "f"
+        ) {
+
+            document
+                .getElementById(
+                    "fillTool"
+                )
+                .click();
+        }
+
+        if (
+            e.code ===
+            "Space"
+        ) {
+
+            e.preventDefault();
+
+            document
+                .getElementById(
+                    "play"
+                )
+                .click();
+        }
+
+        if (
+            (e.ctrlKey ||
+                e.metaKey) &&
+            e.key.toLowerCase() ===
+            "z"
+        ) {
+
+            e.preventDefault();
+
+            undo();
+        }
+    }
+);
+
+
+/* =========================================================
+   INITIALIZE
+========================================================= */
+
+parseRule(
+    ruleInput.value
+);
+
+speedValue.textContent =
+    speedInput.value +
+    "/s";
+
+makeGrid();
+
+drawGraph();
+
+</script>
+
+</body>
+</html>

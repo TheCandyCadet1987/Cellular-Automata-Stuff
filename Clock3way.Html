@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RGB Conway Reverse Clock</title>
+
+  <style>
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    #debug {
+      position: fixed;
+      z-index: 100;
+      top: 16px;
+      left: 16px;
+      width: 280px;
+      max-height: calc(100vh - 32px);
+      padding: 16px;
+      box-sizing: border-box;
+      color: #ddd;
+      background: rgba(10, 10, 10, 0.92);
+      border: 1px solid #333;
+      border-radius: 8px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(12px);
+      overflow-y: auto;
+      user-select: none;
+    }
+
+    #debug.hidden {
+      display: none;
+    }
+
+    .debug-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .debug-subtitle {
+      margin: 18px 0 8px;
+      color: #777;
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    .control {
+      margin: 12px 0;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      font-size: 12px;
+    }
+
+    .control-name {
+      color: #aaa;
+    }
+
+    .value {
+      min-width: 50px;
+      color: #fff;
+      font-family: monospace;
+      font-size: 11px;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      margin: 0;
+      appearance: none;
+      background: #333;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      background: #fff;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      background: #fff;
+      border: 0;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    #redDensity::-webkit-slider-thumb,
+    #redDensity::-moz-range-thumb {
+      background: #f33;
+    }
+
+    #greenDensity::-webkit-slider-thumb,
+    #greenDensity::-moz-range-thumb {
+      background: #3f3;
+    }
+
+    #blueDensity::-webkit-slider-thumb,
+    #blueDensity::-moz-range-thumb {
+      background: #33f;
+    }
+
+    .buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    button {
+      padding: 8px 6px;
+      color: #bbb;
+      background: #181818;
+      border: 1px solid #333;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      color: #fff;
+      background: #242424;
+      border-color: #555;
+    }
+
+    button.active {
+      color: #000;
+      background: #fff;
+    }
+
+    .stats {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid #292929;
+      color: #777;
+      font-family: monospace;
+      font-size: 10px;
+      line-height: 1.7;
+    }
+
+    .key {
+      color: #aaa;
+    }
+
+    #debugHint {
+      position: fixed;
+      z-index: 101;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 9px;
+      color: #555;
+      background: rgba(0, 0, 0, 0.6);
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 10px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="canvas"></canvas>
+
+  <div id="debug">
+    <div class="debug-title">
+      <span>RGB DEBUG</span>
+      <span style="color: #555">D</span>
+    </div>
+
+    <div class="debug-subtitle">Automata</div>
+
+    <div class="control">
+      <div class="control-header">
+        <span class="control-name">Cell Size</span>
+        <span class="value" id="cellSizeValue"></span>
+      </div>
+      <input id="cellSize" type="range" min="3" max="30" value="9">
+    </div>
+
+    <div class="control">
+      <div class="control-header">
+        <span class="control-name">Life Speed</span>
+        <span class="value" id="lifeSpeedValue"></span>
+      </div>
+      <input id="lifeSpeed" type="range" min="1" max="60" value="12">
+    </div>
+
+    <div class="control">
+      <div class="control-header">
+        <span class="control-name">Red Density</span>
+        <span class="value" id="redDensityValue"></span>
+      </div>
+      <input id="redDensity" type="range" min="0" max="0.5" step="0.01" value="0.23">
+    </div>
+
+    <div class="control">
+      <div class="control-header">
+        <span class="control-name">Green Density</span>
+        <span class="value" id="greenDensityValue"></span>
+      </div>
+      <input id="greenDensity" type="range" min="0" max="0.5" step="0.01" value="0.21">
+    </div>
+
+    <div class="control">
+      <div class="control-header">
+        <span class="control-name">Blue Density</span>
+        <span class="value" id="blueDensityValue"></span>
+      </div>
+      <input id="blueDensity" type="range" min="0" max="0.5" step="0.01" value="0.19">
+    </div>
+
+    <div class="debug-subtitle">RGB Rendering</div>
+
+    <div class="control">
+      <div class="control-header">
+        <span class="control-name">Opacity</span>
+        <span class="value" id="opacityValue"></span>
+      </div>
+      <input id="opacity" type="range" min="0.05" max="1" step="0.01" value="0.9">
+    </div>
+
+    <div class="control">
+      <div class="control-header">
+        <span class="control-name">RGB Offset</span>
+        <span class="value" id="rgbOffsetValue"></span>
+      </div>
+      <input id="rgbOffset" type="range" min="0" max="8" value="1">
+    </div>
+
+    <div class="control">
+      <div class="control-header">
+        <span class="control-name">Cell Overlap</span>
+        <span class="value" id="overlapValue"></span>
+      </div>
+      <input id="overlap" type="range" min="0" max="5" value="2">
+    </div>
+
+    <div class="control">
+      <div class="control-header">
+        <span class="control-name">Blur</span>
+        <span class="value" id="blurValue"></span>
+      </div>
+      <input id="blur" type="range" min="0" max="20" step="0.5" value="5">
+    </div>
+
+    <div class="debug-subtitle">Clock</div>
+
+    <div class="control">
+      <div class="control-header">
+        <span class="control-name">Clock Size</span>
+        <span class="value" id="clockSizeValue"></span>
+      </div>
+      <input id="clockSize" type="range" min="0.10" max="0.40" step="0.01" value="0.24">
+    </div>
+
+    <div class="control">
+      <div class="control-header">
+        <span class="control-name">Clock Weight</span>
+        <span class="value" id="clockWeightValue"></span>
+      </div>
+      <input id="clockWeight" type="range" min="100" max="1000" step="100" value="900">
+    </div>
+
+    <div class="buttons">
+      <button id="pauseButton">PAUSE</button>
+      <button id="stepButton">STEP</button>
+      <button id="randomizeButton">RANDOMIZE</button>
+      <button id="resetButton">RESET</button>
+    </div>
+
+    <div class="buttons">
+      <button id="invertButton">INVERT: ON</button>
+    </div>
+
+    <div class="stats">
+      <div><span class="key">GRID</span><span id="gridStats"></span></div>
+      <div><span class="key">FPS</span><span id="fpsStats"></span></div>
+      <div><span class="key">GEN</span><span id="generationStats"></span></div>
+    </div>
+  </div>
+
+  <div id="debugHint">D — toggle debug panel</div>
+
+  <script>
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d");
+
+  let width = 0;
+  let height = 0;
+  let cols = 0;
+  let rows = 0;
+  let cellSize = 9;
+
+  const settings = {
+    cellSize: 9,
+    lifeSpeed: 12,
+
+    // Initial population of Rock / Paper / Scissors.
+    redDensity: 0.23,
+    greenDensity: 0.21,
+    blueDensity: 0.19,
+
+    opacity: 0.9,
+    rgbOffset: 1,
+    overlap: 2,
+    blur: 5,
+
+    clockSize: 0.24,
+    clockWeight: 900,
+
+    // RPS behavior
+    battleStrength: 3,
+
+    invert: true,
+    paused: false
+  };
+
+  /*
+    ROCK / PAPER / SCISSORS
+
+    0 = ROCK    (red)
+    1 = PAPER   (green)
+    2 = SCISSORS (blue)
+
+    Rock beats Scissors
+    Scissors beats Paper
+    Paper beats Rock
+  */
+
+  let current = null;
+  let next = null;
+
+  const automataCanvas = document.createElement("canvas");
+  const automataCtx = automataCanvas.getContext("2d");
+
+  function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+
+    cellSize = settings.cellSize;
+
+    cols = Math.ceil(width / cellSize);
+    rows = Math.ceil(height / cellSize);
+
+    const size = cols * rows;
+
+    current = new Uint8Array(size);
+    next = new Uint8Array(size);
+
+    randomizeAll();
+  }
+
+  function randomizeAll() {
+    const total =
+      settings.redDensity +
+      settings.greenDensity +
+      settings.blueDensity;
+
+    const redChance = settings.redDensity / total;
+    const greenChance =
+      settings.greenDensity / total;
+
+    for (let i = 0; i < current.length; i++) {
+      const r = Math.random();
+
+      if (r < redChance) {
+        current[i] = 0; // ROCK
+      } else if (r < redChance + greenChance) {
+        current[i] = 1; // PAPER
+      } else {
+        current[i] = 2; // SCISSORS
+      }
+    }
+
+    generation = 0;
+  }
+
+  function getCell(x, y) {
+    x = (x + cols) % cols;
+    y = (y + rows) % rows;
+
+    return current[y * cols + x];
+  }
+
+  function predatorOf(type) {
+    // Returns the thing that beats "type".
+    //
+    // Rock is beaten by Paper
+    // Paper is beaten by Scissors
+    // Scissors is beaten by Rock
+
+    return (type + 1) % 3;
+  }
+
+  function evolve() {
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+
+        const index = y * cols + x;
+        const type = current[index];
+
+        let predatorCount = 0;
+
+        /*
+          Count the neighboring cells that beat
+          the current cell.
+        */
+        const predator = predatorOf(type);
+
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+
+            if (dx === 0 && dy === 0) continue;
+
+            if (getCell(x + dx, y + dy) === predator) {
+              predatorCount++;
+            }
+          }
+        }
+
+        /*
+          If enough predators surround the cell,
+          it changes species.
+
+          This creates the traveling RPS waves.
+        */
+        if (predatorCount >= settings.battleStrength) {
+          next[index] = predator;
+        } else {
+          next[index] = type;
+        }
+      }
+    }
+
+    const temp = current;
+    current = next;
+    next = temp;
+
+    generation++;
+  }
+
+  function updateLife() {
+    evolve();
+  }
+
+  function drawAutomata() {
+    automataCanvas.width = width;
+    automataCanvas.height = height;
+
+    automataCtx.clearRect(
+      0,
+      0,
+      width,
+      height
+    );
+
+    const offset = settings.rgbOffset;
+    const overlap = settings.overlap;
+    const alpha = settings.opacity;
+
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+
+        const index = y * cols + x;
+        const type = current[index];
+
+        let color;
+        let xOffset = 0;
+
+        if (type === 0) {
+          // ROCK
+          color = `rgba(255, 0, 0, ${alpha})`;
+          xOffset = -offset;
+
+        } else if (type === 1) {
+          // PAPER
+          color = `rgba(0, 255, 0, ${alpha})`;
+          xOffset = 0;
+
+        } else {
+          // SCISSORS
+          color = `rgba(0, 0, 255, ${alpha})`;
+          xOffset = offset;
+        }
+
+        automataCtx.fillStyle = color;
+
+        automataCtx.fillRect(
+          x * cellSize + xOffset,
+          y * cellSize,
+          cellSize + overlap,
+          cellSize + overlap
+        );
+      }
+    }
+  }
+
+  function createClockMask() {
+    const mask = document.createElement("canvas");
+
+    mask.width = width;
+    mask.height = height;
+
+    const maskCtx = mask.getContext("2d");
+
+    maskCtx.fillStyle = "#000";
+    maskCtx.fillRect(
+      0,
+      0,
+      width,
+      height
+    );
+
+    const now = new Date();
+
+    const time = [
+      String(now.getHours()).padStart(2, "0"),
+      String(now.getMinutes()).padStart(2, "0"),
+      String(now.getSeconds()).padStart(2, "0")
+    ].join(":");
+
+    const fontSize =
+      Math.min(width, height) *
+      settings.clockSize;
+
+    maskCtx.font =
+      `${settings.clockWeight} ${fontSize}px Arial Black, Arial, sans-serif`;
+
+    maskCtx.textAlign = "center";
+    maskCtx.textBaseline = "middle";
+
+    maskCtx.fillStyle = "#fff";
+
+    maskCtx.fillText(
+      time,
+      width / 2,
+      height / 2
+    );
+
+    return mask;
+  }
+
+  function render() {
+    const mask = createClockMask();
+
+    const blurredCanvas =
+      document.createElement("canvas");
+
+    blurredCanvas.width = width;
+    blurredCanvas.height = height;
+
+    const blurredCtx =
+      blurredCanvas.getContext("2d");
+
+    blurredCtx.filter =
+      `blur(${settings.blur}px)`;
+
+    blurredCtx.drawImage(
+      automataCanvas,
+      0,
+      0
+    );
+
+    ctx.clearRect(
+      0,
+      0,
+      width,
+      height
+    );
+
+    ctx.drawImage(
+      blurredCanvas,
+      0,
+      0
+    );
+
+    if (!settings.invert) return;
+
+    const image =
+      ctx.getImageData(
+        0,
+        0,
+        width,
+        height
+      );
+
+    const pixels = image.data;
+
+    const maskPixels =
+      mask
+        .getContext("2d")
+        .getImageData(
+          0,
+          0,
+          width,
+          height
+        ).data;
+
+    for (let i = 0; i < pixels.length; i += 4) {
+
+      if (maskPixels[i] > 128) {
+
+        pixels[i] =
+          255 - pixels[i];
+
+        pixels[i + 1] =
+          255 - pixels[i + 1];
+
+        pixels[i + 2] =
+          255 - pixels[i + 2];
+      }
+    }
+
+    ctx.putImageData(
+      image,
+      0,
+      0
+    );
+  }
+
+  let lastLifeUpdate = 0;
+  let generation = 0;
+
+  let frameCount = 0;
+  let fps = 0;
+  let lastFPSUpdate = 0;
+
+  function animate(timestamp) {
+    frameCount++;
+
+    if (
+      timestamp - lastFPSUpdate >
+      500
+    ) {
+      fps = Math.round(
+        frameCount /
+        ((timestamp - lastFPSUpdate) / 1000)
+      );
+
+      frameCount = 0;
+      lastFPSUpdate = timestamp;
+    }
+
+    const interval =
+      1000 / settings.lifeSpeed;
+
+    if (
+      !settings.paused &&
+      timestamp - lastLifeUpdate >= interval
+    ) {
+      updateLife();
+
+      lastLifeUpdate = timestamp;
+    }
+
+    drawAutomata();
+    render();
+    updateStats();
+
+    requestAnimationFrame(animate);
+  }
+
+  const $ = id =>
+    document.getElementById(id);
+
+  function bindRange(
+    id,
+    setting,
+    formatter,
+    callback
+  ) {
+    const input = $(id);
+    const output =
+      $(`${id}Value`);
+
+    function update() {
+      settings[setting] =
+        Number(input.value);
+
+      output.textContent =
+        formatter
+          ? formatter(settings[setting])
+          : settings[setting];
+
+      if (callback) callback();
+    }
+
+    input.addEventListener(
+      "input",
+      update
+    );
+
+    update();
+  }
+
+  bindRange(
+    "cellSize",
+    "cellSize",
+    v => `${v}px`,
+    resize
+  );
+
+  bindRange(
+    "lifeSpeed",
+    "lifeSpeed",
+    v => `${v} gen/s`
+  );
+
+  bindRange(
+    "redDensity",
+    "redDensity",
+    v => `${Math.round(v * 100)}%`
+  );
+
+  bindRange(
+    "greenDensity",
+    "greenDensity",
+    v => `${Math.round(v * 100)}%`
+  );
+
+  bindRange(
+    "blueDensity",
+    "blueDensity",
+    v => `${Math.round(v * 100)}%`
+  );
+
+  bindRange(
+    "opacity",
+    "opacity",
+    v => `${Math.round(v * 100)}%`
+  );
+
+  bindRange(
+    "rgbOffset",
+    "rgbOffset",
+    v => `${v}px`
+  );
+
+  bindRange(
+    "overlap",
+    "overlap",
+    v => `${v}px`
+  );
+
+  bindRange(
+    "blur",
+    "blur",
+    v => `${v}px`
+  );
+
+  bindRange(
+    "clockSize",
+    "clockSize",
+    v => `${Math.round(v * 100)}%`
+  );
+
+  bindRange(
+    "clockWeight",
+    "clockWeight",
+    v => v
+  );
+
+  $("pauseButton")
+    .addEventListener(
+      "click",
+      () => {
+
+        settings.paused =
+          !settings.paused;
+
+        $("pauseButton")
+          .textContent =
+          settings.paused
+            ? "RESUME"
+            : "PAUSE";
+
+        $("pauseButton")
+          .classList.toggle(
+            "active",
+            settings.paused
+          );
+      }
+    );
+
+  $("stepButton")
+    .addEventListener(
+      "click",
+      () => {
+
+        updateLife();
+
+        lastLifeUpdate =
+          performance.now();
+      }
+    );
+
+  $("randomizeButton")
+    .addEventListener(
+      "click",
+      () => {
+        randomizeAll();
+      }
+    );
+
+  $("resetButton")
+    .addEventListener(
+      "click",
+      () => {
+
+        Object.assign(settings, {
+          cellSize: 9,
+          lifeSpeed: 12,
+
+          redDensity: 0.23,
+          greenDensity: 0.21,
+          blueDensity: 0.19,
+
+          opacity: 0.9,
+          rgbOffset: 1,
+          overlap: 2,
+          blur: 5,
+
+          clockSize: 0.24,
+          clockWeight: 900,
+
+          battleStrength: 3,
+
+          invert: true,
+          paused: false
+        });
+
+        document
+          .querySelectorAll(
+            '#debug input[type="range"]'
+          )
+          .forEach(input => {
+
+            input.value =
+              settings[input.id];
+
+            input.dispatchEvent(
+              new Event("input")
+            );
+          });
+
+        $("pauseButton")
+          .textContent = "PAUSE";
+
+        $("pauseButton")
+          .classList.remove(
+            "active"
+          );
+
+        generation = 0;
+
+        resize();
+      }
+    );
+
+  $("invertButton")
+    .addEventListener(
+      "click",
+      () => {
+
+        settings.invert =
+          !settings.invert;
+
+        $("invertButton")
+          .textContent =
+          settings.invert
+            ? "INVERT: ON"
+            : "INVERT: OFF";
+
+        $("invertButton")
+          .classList.toggle(
+            "active",
+            settings.invert
+          );
+      }
+    );
+
+  function updateStats() {
+    $("gridStats")
+      .textContent =
+      ` ${cols} × ${rows}`;
+
+    $("fpsStats")
+      .textContent =
+      ` ${fps}`;
+
+    $("generationStats")
+      .textContent =
+      ` ${generation}`;
+  }
+
+  window.addEventListener(
+    "keydown",
+    event => {
+
+      if (
+        event.key.toLowerCase() === "d"
+      ) {
+        $("debug")
+          .classList.toggle(
+            "hidden"
+          );
+      }
+
+      if (
+        event.code === "Space"
+      ) {
+        event.preventDefault();
+
+        settings.paused =
+          !settings.paused;
+
+        $("pauseButton")
+          .textContent =
+          settings.paused
+            ? "RESUME"
+            : "PAUSE";
+      }
+
+      if (
+        event.key.toLowerCase() === "s"
+      ) {
+        updateLife();
+      }
+    }
+  );
+
+  window.addEventListener(
+    "resize",
+    resize
+  );
+
+  resize();
+
+  lastFPSUpdate =
+    performance.now();
+
+  requestAnimationFrame(
+    animate
+  );
+</script>
+</body>
+</html>
